@@ -97,7 +97,7 @@ table.bt img{width:42px;border-radius:4px}
 .bkq{font-size:13px}.bkq div{padding:4px 8px;border-bottom:1px solid var(--line)}
 </style>
 </head><body>
-<header><h1>New Book Desk</h1><small>ಹೊಸ ಪುಸ್ತಕ ನೋಂದಣಿ - batch entry &middot; version 25-Nov ISBN</small></header>
+<header><h1>New Book Desk</h1><small>ಹೊಸ ಪುಸ್ತಕ ನೋಂದಣಿ - batch entry &middot; version 29-Nov DDC call number</small></header>
 <div class="trial" id="bar">
   <div class="row" style="align-items:flex-end">
     <div style="max-width:170px"><label>Kiosk PIN</label><input id="pin" type="password" autocomplete="off" placeholder="PIN"></div>
@@ -142,7 +142,7 @@ table.bt img{width:42px;border-radius:4px}
     <div style="flex:3"><label>Is there an author photo on the back cover?</label>
       <div class="tiles" id="authTiles"></div></div>
     <div style="max-width:150px"><label>Number of copies</label><input id="a_copies" type="number" min="1" max="10" value="1" oninput="copiesChg()"></div>
-    <div><label>Call number (optional, e.g. O3:33(2))</label><input id="a_callNo"></div>
+    <div><label>Call number (optional - blank = automatic, e.g. 894.81 KAR m)</label><input id="a_callNo"></div>
   </div>
   <label>Karwar number of each copy (if known)</label><div class="row" id="karwars"></div>
   <p style="margin-top:12px"><button class="g" id="addBtn" onclick="addBook()">Read and add to batch</button> <button class="s" onclick="clearCapture()">Clear photos</button></p>
@@ -509,7 +509,29 @@ function yearCode(y) {
   var n = +m[1], yy = ('0' + (n % 100)).slice(-2); if (n < 1880) return 'A' + yy;
   var L = DEC[Math.floor((n - 1880) / 10)]; return L ? L + yy : '';
 }
-function callOf(d) { return d.callNo || (d.localClass ? d.localClass + yearCode(d.year) + (d.ddc ? '/' + d.ddc : '') : ''); }
+function asc(s) { s = String(s == null ? '' : s); try { s = s.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) {} return s; }
+var NOISE = /^(dr|prof|professor|sri|shri|sree|smt|shrimati|mr|mrs|ms|miss|pandit|pt|rev|late|sir|swami|acharya|kumari)$/i;
+function authorMark(author) {
+  var a = asc(author).replace(/\(.*?\)/g, ' ').split(/\s*(?:;|&|,|\/|\band\b|\bwith\b)\s*/i)[0];
+  var toks = String(a || '').split(/\s+/).filter(String), keep = [];
+  toks.forEach(function (t) {
+    var l = t.replace(/[^A-Za-z]/g, ''); if (!l) return;
+    if (/^([A-Za-z]\.)+[A-Za-z]?\.?$/.test(t) || l.length < 2) return;
+    if (l.length === 2 && l === l.toUpperCase() && toks.length > 1) return;
+    if (NOISE.test(l)) return; keep.push(l);
+  });
+  if (!keep.length) toks.forEach(function (t) { var l = t.replace(/[^A-Za-z]/g, ''); if (l.length > 1 && l.length > (keep[0] || '').length) keep = [l]; });
+  return keep.length ? keep[keep.length - 1].slice(0, 3).toUpperCase() : '';
+}
+function titleLetter(t) { t = asc(t).replace(/^[^A-Za-z]+/, '').replace(/^(a|an|the)\s+/i, ''); var m = t.match(/[A-Za-z]/); return m ? m[0].toLowerCase() : ''; }
+function ddcCall(d) {
+  var x = String(d.ddc == null ? '' : d.ddc).trim(); if (!x) return '';
+  var mark = authorMark(d.authorEn) || authorMark(d.author), tl = '';
+  if (mark) tl = titleLetter(d.titleEn) || titleLetter(d.title); else mark = asc(d.titleEn || d.title).replace(/^(a|an|the)\s+/i, '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+  return x + (mark ? ' ' + mark : '') + (tl ? ' ' + tl : '');
+}
+function localCallOf(d) { return d.localClass ? d.localClass + yearCode(d.year) + (d.ddc ? '/' + d.ddc : '') : (d.callNo || ''); }
+function callOf(d) { return d.callNo || ddcCall(d) || localCallOf(d); }
 function flagsOf(b) {
   var d = b.data, f = [];
   if (d.isbn && !isbnValid(d.isbn)) f.push('<span class="flag">ISBN check fails</span>');
@@ -540,7 +562,7 @@ function editBook(i) {
     '<div class="row">' + fld('year', 'Year') + fld('pages', 'Pages') + fld('price', 'Price') + fld('size', 'Size') + fld('isbn', 'ISBN') + fld('edition', 'Edition / printing', 2) + '</div>' +
     '<div class="row"><div style="flex:0 0 auto;min-width:0"><button class="y" onclick="edLookup()">Look up this ISBN - fill the empty boxes</button> <button class="s" onclick="edScan()">Scan ISBN with camera</button> <span id="edIsbnMsg" style="font-size:13px"></span></div></div>' +
     '<label>Summary</label><textarea id="e_summary"></textarea><div class="row">' + fld('keywords', 'Keywords', 3) + '</div>' +
-    '<div class="row">' + fld('localClass', 'Local class (e.g. O3:33(2))') + fld('callNo', 'Call number (blank = automatic)') + fld('shelf', 'Shelf / location', 2) + fld('ccClass', 'CC Classification') + fld('ddc', 'DDC Classification') + fld('ccCallNo', 'CC Call Number (blank = automatic)') + '</div>' +
+    '<div class="row">' + fld('localClass', 'Local class (e.g. O3:33(2))') + fld('callNo', 'Call number (blank = automatic: DDC + author + title letter)') + fld('shelf', 'Shelf / location', 2) + fld('ccClass', 'CC Classification') + fld('ddc', 'DDC Classification') + fld('ccCallNo', 'CC Call Number (blank = automatic)') + '</div>' +
     '<div class="row"><div style="max-width:160px"><label>Number of copies</label><input id="e_copies" type="number" min="1" max="10" oninput="eCopies()"></div><div style="flex:4"><label>Karwar number of each copy</label><div class="row" id="e_karwars"></div></div></div>' +
     '<div class="row"><div><label>Photo kept as</label><select id="e_authorOf"><option value="author">Author photo</option><option value="other">Someone else</option><option value="none">Remove the photo</option></select></div>' + fld('remarks', 'Remarks', 3) + '</div>' +
     (d.aiNotes ? '<div class="msg w"><b>Reading note:</b> ' + esc(d.aiNotes) + '</div>' : '') +
@@ -590,8 +612,8 @@ async function classifyAll() {
   $('subMsg').innerHTML = '<div class="msg w">Suggested for ' + done + ' book(s)' + (bad ? ', ' + bad + ' failed' : '') + '. These are only proposals - please look at them before submitting.</div>';
 }
 async function locAll() {
-  var todo = LIST.filter(function (b) { return b.data.callNo && !b.data.shelf; }), done = 0;
-  for (var i = 0; i < todo.length; i++) { try { var r = await nb({ action: 'location', callNo: todo[i].data.callNo }); if (r.location) { await nb({ action: 'bupdate', key: todo[i].key, rec: { shelf: r.location }, images: {} }); done++; } } catch (e) {} }
+  var todo = LIST.filter(function (b) { return localCallOf(b.data) && !b.data.shelf; }), done = 0;
+  for (var i = 0; i < todo.length; i++) { try { var r = await nb({ action: 'location', callNo: localCallOf(todo[i].data) }); if (r.location) { await nb({ action: 'bupdate', key: todo[i].key, rec: { shelf: r.location }, images: {} }); done++; } } catch (e) {} }
   await loadBatch(); $('subMsg').innerHTML = '<div class="msg i">Location filled for ' + done + ' of ' + todo.length + ' book(s).</div>';
 }
 async function submitBatch(force) {
