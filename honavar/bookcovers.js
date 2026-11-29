@@ -1,7 +1,7 @@
 /* bookcovers.js - shows the cover photo of every book on the page (search results, My Library lists, loans).
    Nothing in the page is changed; it only looks for book cards and adds a picture when the book has one. */
 (function () {
-  var API = 'https://script.google.com/macros/s/AKfycbygwhBJBk9AxPy2elc92uNiU5PjsmeaKqIMtvg_EO0lUlphIa9k6RQnyePyfZIP06uO7g/exec';
+  var API = 'https://script.google.com/macros/s/AKfycbwIc6HXYxQoWzhJq9AcPv6uvrn8RXJ71-577cB6GNdTf03VEig29iM-LLhafmAgiaGvPg/exec';
   var seen = {}, cache = {}, timer = null;
   var css = document.createElement('style');
   css.textContent = '.bclcv{width:64px;height:90px;object-fit:cover;border-radius:6px;border:1px solid #d9d2bd;background:#f3eee0;flex:0 0 auto;cursor:zoom-in;box-shadow:0 1px 3px rgba(0,0,0,.15)}' +
